@@ -128,9 +128,55 @@ local function MakeEdit(parent, label, x, y, width, get, set, opts)
 end
 
 local dropdownCount = 0
+
+local function CloseMenus()
+    if CloseDropDownMenus then CloseDropDownMenus() end
+end
+
+-- Choose the newest menu system the client offers:
+--   MenuUtil (modern client, e.g. Forever / Retail) -> UIDropDownMenu (older clients) -> cycling button.
 local function MakeDropdown(parent, label, x, y, width, options, get, set, tip)
     dropdownCount = dropdownCount + 1
     if label then Label(parent, label, x, y) end
+
+    local function choose(value)
+        set(value)
+        FN:RefreshConfig()
+    end
+
+    if (MenuUtil and MenuUtil.CreateContextMenu) or not UIDropDownMenu_Initialize then
+        local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+        b:SetSize(width + 20, 22)
+        b:SetPoint("TOPLEFT", x, y - 13)
+        b.arrow = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        b.arrow:SetPoint("RIGHT", -6, 0)
+        b.arrow:SetText("v")
+        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        b:SetScript("OnClick", function(self, button)
+            CommitFocus()
+            if MenuUtil and MenuUtil.CreateContextMenu then
+                MenuUtil.CreateContextMenu(self, function(_, root)
+                    for _, o in ipairs(options) do
+                        root:CreateRadio(o.text,
+                            function() return get() == o.value end,
+                            function() choose(o.value) end)
+                    end
+                end)
+                return
+            end
+            -- No menu API at all: left-click cycles forward, right-click backward.
+            local cur = 1
+            for i, o in ipairs(options) do
+                if o.value == get() then cur = i end
+            end
+            local step = (button == "RightButton") and -1 or 1
+            choose(options[((cur - 1 + step) % #options) + 1].value)
+        end)
+        Tooltip(b, tip)
+        refreshers[#refreshers + 1] = function() b:SetText(TextFor(options, get())) end
+        return b
+    end
+
     local dd = CreateFrame("Frame", "FlightNotifyDropDown" .. dropdownCount, parent, "UIDropDownMenuTemplate")
     dd:SetPoint("TOPLEFT", x - 16, y - 10)
     UIDropDownMenu_SetWidth(dd, width)
@@ -140,10 +186,7 @@ local function MakeDropdown(parent, label, x, y, width, options, get, set, tip)
             info.text = o.text
             info.value = o.value
             info.checked = (get() == o.value)
-            info.func = function()
-                set(o.value)
-                FN:RefreshConfig()
-            end
+            info.func = function() choose(o.value) end
             UIDropDownMenu_AddButton(info, level)
         end
     end)
@@ -174,7 +217,13 @@ local list = {}
 
 local function UpdateList()
     local items = FN.db.notifications
-    local offset = FauxScrollFrame_GetOffset(list.scroll)
+    local offset
+    if list.scroll then
+        offset = FauxScrollFrame_GetOffset(list.scroll)
+    else
+        list.offset = math.max(0, math.min(list.offset or 0, #items - NUM_ROWS))
+        offset = list.offset
+    end
     local ctx = FN.currentFlight or FN:BuildContext()
     for i = 1, NUM_ROWS do
         local row = list.rows[i]
@@ -192,7 +241,7 @@ local function UpdateList()
             row:Hide()
         end
     end
-    FauxScrollFrame_Update(list.scroll, #items, NUM_ROWS, ROW_HEIGHT)
+    if list.scroll then FauxScrollFrame_Update(list.scroll, #items, NUM_ROWS, ROW_HEIGHT) end
 end
 
 local function BuildList(parent, x, y, width)
@@ -209,12 +258,25 @@ local function BuildList(parent, x, y, width)
         box:SetBackdropColor(0, 0, 0, 0.5)
     end
 
-    list.scroll = CreateFrame("ScrollFrame", "FlightNotifyListScroll", box, "FauxScrollFrameTemplate")
-    list.scroll:SetPoint("TOPLEFT", 4, -5)
-    list.scroll:SetPoint("BOTTOMRIGHT", -26, 5)
-    list.scroll:SetScript("OnVerticalScroll", function(self, offset)
-        FauxScrollFrame_OnVerticalScroll(self, offset, ROW_HEIGHT, UpdateList)
-    end)
+    -- Old-style FauxScrollFrame where available; otherwise scroll with the mouse wheel.
+    local ok, scroll = false, nil
+    if FauxScrollFrame_Update and FauxScrollFrame_GetOffset and FauxScrollFrame_OnVerticalScroll then
+        ok, scroll = pcall(CreateFrame, "ScrollFrame", "FlightNotifyListScroll", box, "FauxScrollFrameTemplate")
+    end
+    if ok and scroll then
+        list.scroll = scroll
+        scroll:SetPoint("TOPLEFT", 4, -5)
+        scroll:SetPoint("BOTTOMRIGHT", -26, 5)
+        scroll:SetScript("OnVerticalScroll", function(self, offset)
+            FauxScrollFrame_OnVerticalScroll(self, offset, ROW_HEIGHT, UpdateList)
+        end)
+    else
+        box:EnableMouseWheel(true)
+        box:SetScript("OnMouseWheel", function(_, delta)
+            list.offset = (list.offset or 0) - delta
+            UpdateList()
+        end)
+    end
 
     list.rows = {}
     for i = 1, NUM_ROWS do
@@ -233,7 +295,7 @@ local function BuildList(parent, x, y, width)
         row:SetScript("OnClick", function(self)
             CommitFocus()
             selectedId = self.id
-            CloseDropDownMenus()
+            CloseMenus()
             FN:RefreshConfig()
         end)
         list.rows[i] = row
@@ -411,7 +473,7 @@ local function BuildFrame()
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving)
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    f:SetScript("OnHide", function() CommitFocus() CloseDropDownMenus() end)
+    f:SetScript("OnHide", function() CommitFocus() CloseMenus() end)
     f:Hide()
     tinsert(UISpecialFrames, "FlightNotifyConfig")
 

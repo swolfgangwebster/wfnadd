@@ -1,13 +1,13 @@
 # FlightNotify
 
-A World of Warcraft (Classic / Anniversary / progression-realm clients) addon that pops up
+A **World of Warcraft: Forever** addon (interface 16001; also loads on Classic Era / Anniversary) that pops up
 custom notifications when you take a flight path. It's built for things like posture checks,
 hydration reminders and eye breaks, the stuff you should be doing while your gryphon flies.
 
 ## Install
 
-Copy the `FlightNotify` folder into `World of Warcraft/_classic_era_/Interface/AddOns/`
-(or `_classic_/`, `_anniversary_/`, whichever client you play), then restart the game.
+Copy the `FlightNotify` folder into the `Interface/AddOns/` folder of your WoW Forever install
+(the same place your other Forever addons live), then restart the game.
 If the addon shows as "out of date", tick **Load out of date AddOns** on the character-select AddOns screen.
 
 ## Using it

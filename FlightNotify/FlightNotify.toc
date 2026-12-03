@@ -1,4 +1,4 @@
-## Interface: 11508, 11507, 20505, 30405, 40402, 50501
+## Interface: 16001, 11509, 11508, 20505, 50501
 ## Title: FlightNotify
 ## Notes: Custom notifications (posture checks, hydration reminders, ...) when you take a flight path.
 ## Author: swolfgangwebster
