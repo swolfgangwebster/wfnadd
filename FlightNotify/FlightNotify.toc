@@ -1,0 +1,11 @@
+## Interface: 11508, 11507, 20505, 30405, 40402, 50501
+## Title: FlightNotify
+## Notes: Custom notifications (posture checks, hydration reminders, ...) when you take a flight path.
+## Author: swolfgangwebster
+## Version: 1.0.0
+## SavedVariables: FlightNotifyDB
+## SavedVariablesPerCharacter: FlightNotifyCharDB
+
+Core.lua
+Display.lua
+Config.lua
